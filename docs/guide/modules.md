@@ -86,52 +86,71 @@ const moduleA = {
 
 By default, actions and mutations are still registered under the **global namespace** - this allows multiple modules to react to the same action/mutation type. Getters are also registered in the global namespace by default. However, this currently has no functional purpose (it's as is to avoid breaking changes). You must be careful not to define two getters with the same name in different, non-namespaced modules, resulting in an error.
 
-If you want your modules to be more self-contained or reusable, you can mark it as namespaced with `namespaced: true`. When the module is registered, all of its getters, actions and mutations will be automatically namespaced based on the path the module is registered at. For example:
+To make a module more self-contained, set `namespaced: true`. Vuex prefixes its getters, actions and mutations with the module's registered path. The state is already nested under that path.
+
+### Inside a Namespaced Module
+
+Inside the module, `getters`, `dispatch` and `commit` are local. The `rename` action can commit `setName` without knowing where the module is registered.
 
 ```js
-const store = createStore({
-  modules: {
-    account: {
-      namespaced: true,
-
-      // module assets
-      state: () => ({ ... }), // module state is already nested and not affected by namespace option
-      getters: {
-        isAdmin () { ... } // -> getters['account/isAdmin']
-      },
-      actions: {
-        login () { ... } // -> dispatch('account/login')
-      },
-      mutations: {
-        login () { ... } // -> commit('account/login')
-      },
-
-      // nested modules
-      modules: {
-        // inherits the namespace from parent module
-        myPage: {
-          state: () => ({ ... }),
-          getters: {
-            profile () { ... } // -> getters['account/profile']
-          }
-        },
-
-        // further nest the namespace
-        posts: {
-          namespaced: true,
-
-          state: () => ({ ... }),
-          getters: {
-            popular () { ... } // -> getters['account/posts/popular']
-          }
-        }
-      }
+const account = {
+  namespaced: true,
+  state: () => ({ name: '' }),
+  getters: {
+    displayName: state => state.name || 'Guest'
+  },
+  mutations: {
+    setName (state, name) {
+      state.name = name
+    }
+  },
+  actions: {
+    rename ({ commit }, name) {
+      commit('setName', name)
     }
   }
-})
+}
 ```
 
-Namespaced getters and actions will receive localized `getters`, `dispatch` and `commit`. In other words, you can use the module assets without writing prefix in the same module. Toggling between namespaced or not does not affect the code inside the module.
+### From the Store
+
+Registering the module as `account` gives its getters, mutations and actions the `account/` prefix.
+
+```js
+const store = createStore({ modules: { account } })
+
+store.getters['account/displayName'] // -> 'Guest'
+store.commit('account/setName', 'Ada')
+store.state.account.name // -> 'Ada'
+store.dispatch('account/rename', 'Grace')
+store.getters['account/displayName'] // -> 'Grace'
+```
+
+### Nested Modules
+
+A child module inherits the parent namespace by default. Setting `namespaced: true` on the child adds its own name to the prefix. Here, `myPage` inherits `account/`, while `posts` uses `account/posts/`.
+
+```js
+const myPage = {
+  state: () => ({ name: 'Ada' }),
+  getters: { profile: state => state.name }
+}
+
+const posts = {
+  namespaced: true,
+  state: () => ({ items: ['First', 'Second'] }),
+  getters: { count: state => state.items.length }
+}
+
+const nestedStore = createStore({
+  modules: {
+    account: { ...account, modules: { myPage, posts } }
+  }
+})
+
+nestedStore.getters['account/profile'] // -> 'Ada'
+nestedStore.getters['account/posts/count'] // -> 2
+```
 
 ### Accessing Global Assets in Namespaced Modules
 
