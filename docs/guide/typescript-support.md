@@ -131,3 +131,49 @@ export default {
   }
 }
 ```
+
+## Typing a module with the Composition API
+
+For a statically registered module, include its state under the registration key in the root state. The two type arguments of `Module<CartState, RootState>` describe the local and root state respectively.
+
+```ts
+// store.ts
+import type { InjectionKey } from 'vue'
+import type { Module, Store } from 'vuex'
+import { createStore, useStore as baseUseStore } from 'vuex'
+
+interface CartState {
+  items: string[]
+}
+
+interface RootState {
+  cart: CartState
+}
+
+const cart: Module<CartState, RootState> = {
+  namespaced: true,
+  state: () => ({ items: [] }),
+  mutations: {
+    add (state, item: string) {
+      state.items.push(item)
+    }
+  }
+}
+
+export const key: InjectionKey<Store<RootState>> = Symbol()
+export const store = createStore<RootState>({ modules: { cart } })
+
+export function useStore () {
+  return baseUseStore(key)
+}
+```
+
+Install the store with `app.use(store, key)` as above. In a component's `setup`, the local `useStore` helper now exposes the module state:
+
+```ts
+const store = useStore()
+store.commit('cart/add', 'apple')
+const items = store.state.cart.items // string[]
+```
+
+The state type checks access to `cart.items`. Vuex 4 still accepts string mutation names and does not infer the payload type at the `commit` call site.
