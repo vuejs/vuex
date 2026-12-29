@@ -291,6 +291,25 @@ describe('Hot Reload', () => {
     }
   })
 
+  it('refreshes a getter with no state dependencies across hot updates', () => {
+    const store = new Vuex.Store({
+      getters: { label: () => 'first' }
+    })
+    const vm = mount(store, {
+      computed: { label: () => store.getters.label }
+    })
+
+    expect(vm.label).toBe('first')
+    store.hotUpdate({
+      getters: { label: () => 'second' }
+    })
+    expect(vm.label).toBe('second')
+    store.hotUpdate({
+      getters: { label: () => 'third' }
+    })
+    expect(vm.label).toBe('third')
+  })
+
   it('provide warning if a new module is given', () => {
     const store = new Vuex.Store({})
 

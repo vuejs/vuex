@@ -51,7 +51,12 @@ export function resetStoreState (store, state, hot) {
       computedObj[key] = partial(fn, store)
       computedCache[key] = computed(() => computedObj[key]())
       Object.defineProperty(store.getters, key, {
-        get: () => computedCache[key].value,
+        get: () => {
+          // Track the state container directly so hot updates invalidate consumers
+          // even when Vue rechecks the old computed getter and its value is unchanged.
+          void store.state
+          return computedCache[key].value
+        },
         enumerable: true // for local getters
       })
     })
